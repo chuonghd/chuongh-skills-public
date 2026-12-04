@@ -87,7 +87,7 @@ JS = """
     if (dims) dims.textContent = '…';
   }
 
-  // Show run number i of the rows currently visible in the table; src picks an input image instead of the output.
+  // Show run number i of the rows matching the search (every page, not only the one shown); src picks an input image.
   function showRun(i, src) {
     at = Math.max(0, Math.min(runs.length - 1, i));
     const row = runs[at];
@@ -95,7 +95,7 @@ JS = """
     info.scrollTop = 0;
     const out = row.querySelector('td.c-img img');
     setFit(true);
-    showImage(src || (out && out.getAttribute('src')));
+    showImage(src || (out && out.dataset.src));
     cap.textContent = `Generation ${at + 1} of ${runs.length}`;
     prevBtn.disabled = at === 0; nextBtn.disabled = at === runs.length - 1;
   }
@@ -103,8 +103,8 @@ JS = """
   document.addEventListener('click', e => {
     const t = e.target.closest('img[data-zoom]');
     if (!t || viewer.contains(t)) return;
-    runs = [...document.querySelectorAll('table.runs tbody tr')].filter(tr => !tr.hidden);
-    showRun(runs.indexOf(t.closest('tr')), t.getAttribute('src'));
+    runs = [...document.querySelectorAll('table.runs tbody tr')].filter(tr => tr.dataset.match !== '0');
+    showRun(runs.indexOf(t.closest('tr')), t.dataset.src || t.getAttribute('src'));
     viewer.showModal();
   });
   // Thumbnails in the details panel swap the big image without leaving the run.

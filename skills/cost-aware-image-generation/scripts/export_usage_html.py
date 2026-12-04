@@ -160,10 +160,12 @@ def row_html(store, r):
     breakdown = r.get("cost_breakdown_usd") or {}
     outputs = r.get("outputs") or []
     prompt = r.get("prompt") or ""
-    # Images carry data-zoom so the page script opens them in the full-screen viewer.
-    thumb = (f'<img data-zoom src="{rel(store, outputs[0])}" loading="lazy" alt="Generated image">'
+    # Images carry data-zoom so the page script opens them in the full-screen viewer. They are given only a data-src:
+    # the page script sets src for the rows on the current page and removes it from the rest, so a long ledger never
+    # loads (and keeps decoded) every full-size picture at once.
+    thumb = (f'<img data-zoom data-src="{rel(store, outputs[0])}" alt="Generated image">'
              if outputs else '<div class="noimg">no image</div>')
-    inputs = "".join(f'<img data-zoom src="{rel(store, i["saved"])}" alt="Input image {n}">'
+    inputs = "".join(f'<img data-zoom data-src="{rel(store, i["saved"])}" alt="Input image {n}">'
                      for n, i in enumerate(r.get("inputs") or [], 1))
     created_at = datetime.fromisoformat(r["created_at"])
     created = created_at.strftime("%b %-d · %H:%M")
@@ -207,14 +209,45 @@ def howto_dialog_html(store):
 
 
 SCRIPT = """
+  // Search and provider filter mark matching rows (data-match); pages of PAGE_SIZE matching rows are shown one at a time.
+  // Only the shown rows get their images' src; leaving a page removes it again, so the browser can free those images.
+  const PAGE_SIZE = 25;
   const q = document.getElementById('q'), p = document.getElementById('p');
+  const allRows = [...document.querySelectorAll('table.runs tbody tr')];
+  const pgPrev = document.getElementById('pg-prev'), pgNext = document.getElementById('pg-next'), pgInfo = document.getElementById('pg-info');
+  let page = 0;
+  function renderPage() {
+    const matching = allRows.filter(tr => tr.dataset.match !== '0');
+    const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+    page = Math.min(Math.max(page, 0), pages - 1);
+    const shown = new Set(matching.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE));
+    allRows.forEach(tr => {
+      const on = shown.has(tr);
+      tr.hidden = !on;
+      tr.querySelectorAll('img[data-src]').forEach(img => {
+        if (on && !img.hasAttribute('src')) img.src = img.dataset.src;
+        if (!on && img.hasAttribute('src')) img.removeAttribute('src');
+      });
+    });
+    pgInfo.textContent = `Page ${page + 1} of ${pages} · ${matching.length} generation${matching.length === 1 ? '' : 's'}`;
+    pgPrev.disabled = page === 0; pgNext.disabled = page >= pages - 1;
+  }
   function filter() {
     const term = q.value.toLowerCase(), prov = p.value;
-    document.querySelectorAll('table.runs tbody tr').forEach(tr => {
-      tr.hidden = (prov && tr.dataset.provider !== prov) || (term && !tr.dataset.search.includes(term));
+    allRows.forEach(tr => {
+      tr.dataset.match = (prov && tr.dataset.provider !== prov) || (term && !tr.dataset.search.includes(term)) ? '0' : '1';
     });
+    page = 0;
+    renderPage();
+  }
+  function turn(by) {
+    page += by;
+    renderPage();
+    document.querySelector('.wrap').scrollIntoView({ block: 'start' });
   }
   q.addEventListener('input', filter); p.addEventListener('change', filter);
+  pgPrev.addEventListener('click', () => turn(-1)); pgNext.addEventListener('click', () => turn(1));
+  filter();
 
   // Every dialog closes with Esc, its Close button, or a click on the backdrop.
   document.querySelectorAll('dialog').forEach(d => {
@@ -288,6 +321,7 @@ def build_html(store, records):
   <tbody>
 {rows}
   </tbody></table></div>
+  <nav class="pager" aria-label="Pages"><button type="button" class="ghost" id="pg-prev">Previous</button><span id="pg-info"></span><button type="button" class="ghost" id="pg-next">Next</button></nav>
 </main>
 {viewer.DIALOG}
 {howto_dialog_html(store)}

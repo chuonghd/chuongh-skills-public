@@ -36,6 +36,8 @@ CSS = """
   .toolbar { display:flex; align-items:center; gap:4px; }
   .toolbar input, .toolbar select { font:inherit; font-size:14px; color:var(--ink); border:0; background:none; border-radius:6px; padding:5px 8px; outline:none; }
   .toolbar input { width:220px; }
+  .pager { display:flex; align-items:center; justify-content:center; gap:16px; margin:20px 0 8px; font-size:14px; color:var(--muted, #787774); }
+  .pager button:disabled { opacity:.35; cursor:default; }
   .toolbar input:hover, .toolbar select:hover, .toolbar input:focus { background:rgba(55,53,47,.06); }
 
   /* Runs table */

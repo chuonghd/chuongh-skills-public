@@ -40,7 +40,16 @@ class ReportBuildTest(IsolatedStoreTest):
     def test_images_link_relative_to_the_store(self):
         out = self.store / "runs" / "r1" / "outputs" / "image-1.png"
         html = self.build(ledger_record(0.01, outputs=[str(out)]))
-        self.assertIn('src="runs/r1/outputs/image-1.png"', html)
+        self.assertIn('data-src="runs/r1/outputs/image-1.png"', html)
+
+    def test_table_images_wait_for_the_pager(self):
+        # Row images carry only data-src; the page script loads the current page's rows, so a long ledger never
+        # loads every full-size picture at once.
+        out = self.store / "runs" / "r1" / "outputs" / "image-1.png"
+        html = self.build(ledger_record(0.01, outputs=[str(out)]))
+        self.assertIn('<img data-zoom data-src="runs/r1/outputs/image-1.png" alt="Generated image">', html)
+        self.assertNotIn('<img data-zoom src=', html)
+        self.assertIn('id="pg-next"', html)
 
     def test_each_run_carries_its_details_for_the_viewer(self):
         out = self.store / "runs" / "r1" / "outputs" / "image-1.png"
